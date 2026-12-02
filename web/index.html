@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>DSH Studio</title>
+		<link rel="stylesheet" href="/style.css" />
+		<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>" />
+	</head>
+	<body>
+		<div class="app" id="app">
+			<!-- 侧栏：工作区 + 角色 -->
+			<aside class="sidebar">
+				<header class="sidebar-head">
+					<div class="brand">DSH Studio</div>
+					<button class="icon-btn" id="btn-settings" title="设置">⚙</button>
+				</header>
+
+				<div class="ws-picker" id="ws-picker">
+					<div class="ws-current" id="ws-current">
+						<span class="ws-name">加载中…</span>
+					</div>
+				</div>
+
+				<nav class="role-list" id="role-list"></nav>
+
+				<footer class="sidebar-foot">
+					<button class="ghost-btn" id="btn-new-ws">＋ 新建项目</button>
+					<button class="ghost-btn" id="btn-plugins">🧩 插件市场</button>
+				</footer>
+			</aside>
+
+			<!-- 主区：对话 -->
+			<main class="main">
+				<header class="main-head">
+					<div class="role-title">
+						<span class="role-emoji" id="cur-emoji">🧑‍🏫</span>
+						<div>
+							<div class="role-name" id="cur-name">向导</div>
+							<div class="role-sub" id="cur-sub">你的私人技术顾问</div>
+						</div>
+					</div>
+					<div class="main-head-right">
+						<span class="badge" id="cur-model">—</span>
+						<span class="status" id="cur-status" data-status="idle">空闲</span>
+						<button class="icon-btn" id="btn-files" title="文件">📁</button>
+					</div>
+				</header>
+
+				<div class="messages" id="messages"></div>
+
+				<div class="composer">
+					<textarea id="input" rows="1" placeholder="用大白话说你想做什么…（Enter 发送，Shift+Enter 换行）"></textarea>
+					<div class="composer-actions">
+						<button class="send-btn" id="btn-send">发送</button>
+						<button class="stop-btn hidden" id="btn-stop">停止</button>
+					</div>
+				</div>
+			</main>
+
+			<!-- 右栏：文件 -->
+			<aside class="panel hidden" id="panel-files">
+				<header class="panel-head">
+					<span>项目文件</span>
+					<button class="icon-btn" id="btn-files-close">×</button>
+				</header>
+				<div class="panel-path" id="files-path">.</div>
+				<div class="file-list" id="file-list"></div>
+				<pre class="file-view hidden" id="file-view"></pre>
+			</aside>
+		</div>
+
+		<!-- 设置 / 新建项目 / 插件市场：轻量弹层 -->
+		<div class="modal-backdrop hidden" id="modal-backdrop">
+			<div class="modal" id="modal">
+				<header class="modal-head">
+					<span id="modal-title">设置</span>
+					<button class="icon-btn" id="modal-close">×</button>
+				</header>
+				<div class="modal-body" id="modal-body"></div>
+			</div>
+		</div>
+
+		<script type="module" src="/app.js"></script>
+	</body>
+</html>

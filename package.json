@@ -1,0 +1,90 @@
+{
+	"name": "dsh-studio",
+	"productName": "DSH Studio",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "DSH Studio — 极简 AI 开发工作室：多角色子 agent 帮你独立开发",
+	"main": "desktop/main.mjs",
+	"scripts": {
+		"start": "node server/index.mjs",
+		"dev": "node --watch server/index.mjs",
+		"smoke": "node scripts/smoke.mjs",
+		"test:supervisor": "node scripts/test-supervisor.mjs",
+		"desktop": "electron .",
+		"dist:win": "electron-builder --win",
+		"dist:mac": "electron-builder --mac",
+		"dist:linux": "electron-builder --linux"
+	},
+	"build": {
+		"appId": "com.dshstudio.desktop",
+		"productName": "DSH Studio",
+		"directories": {
+			"output": "release"
+		},
+		"files": [
+			"server/**/*",
+			"web/**/*",
+			"desktop/**/*",
+			"package.json"
+		],
+		"asarUnpack": [
+			"node_modules/@earendil-works/**"
+		],
+		"win": {
+			"target": [
+				{
+					"target": "nsis",
+					"arch": [
+						"x64"
+					]
+				},
+				{
+					"target": "portable",
+					"arch": [
+						"x64"
+					]
+				}
+			],
+			"artifactName": "DSH-Studio-${version}-${arch}.${ext}"
+		},
+		"nsis": {
+			"oneClick": false,
+			"allowToChangeInstallationDirectory": true,
+			"createDesktopShortcut": true,
+			"shortcutName": "DSH Studio"
+		},
+		"mac": {
+			"target": [
+				{
+					"target": "dmg",
+					"arch": [
+						"x64",
+						"arm64"
+					]
+				}
+			],
+			"category": "public.app-category.developer-tools"
+		},
+		"linux": {
+			"target": [
+				"AppImage",
+				"deb"
+			],
+			"category": "Development"
+		}
+	},
+	"dependencies": {
+		"@earendil-works/pi-coding-agent": "^1.7.0"
+	},
+	"devDependencies": {
+		"electron": "^33.0.0",
+		"electron-builder": "^25.0.0"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"allowScripts": {
+		"electron@33.4.11": true
+	}
+}

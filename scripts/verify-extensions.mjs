@@ -1,0 +1,12 @@
+import { createAgentSession, DefaultResourceLoader, SessionManager } from "@earendil-works/pi-coding-agent";
+import { AGENT_DIR } from "/home/ubuntu/xz/AI/dsh-studio/server/kernel.mjs";
+import { getModelRuntime } from "/home/ubuntu/xz/AI/dsh-studio/server/kernel.mjs";
+const rt = await getModelRuntime();
+const model = rt.getModel("huitun","deepseek-v4.1-flash");
+const loader = new DefaultResourceLoader({ cwd: process.env.HOME + "/probe-ws", agentDir: AGENT_DIR });
+await loader.reload();
+const { extensionsResult } = await createAgentSession({ cwd: process.env.HOME+"/probe-ws", agentDir: AGENT_DIR, model, modelRuntime: rt, resourceLoader: loader, sessionManager: SessionManager.inMemory() });
+const exts = extensionsResult?.extensions ?? [];
+console.log("已加载扩展数:", exts.length);
+for (const e of exts) console.log("  -", e.name ?? e.path ?? JSON.stringify(e).slice(0,100));
+console.log("加载错误:", JSON.stringify(extensionsResult?.errors ?? []).slice(0,600));
