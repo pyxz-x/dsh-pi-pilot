@@ -5,6 +5,15 @@
 	"private": true,
 	"type": "module",
 	"description": "DSH Studio — 极简 AI 开发工作室：多角色子 agent 帮你独立开发",
+	"author": {
+		"name": "pyxz-x",
+		"url": "https://github.com/pyxz-x"
+	},
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/pyxz-x/dsh-pi-pilot.git"
+	},
 	"main": "desktop/main.mjs",
 	"scripts": {
 		"start": "node server/index.mjs",
@@ -12,15 +21,19 @@
 		"smoke": "node scripts/smoke.mjs",
 		"test:supervisor": "node scripts/test-supervisor.mjs",
 		"desktop": "electron .",
-		"dist:win": "electron-builder --win",
-		"dist:mac": "electron-builder --mac",
-		"dist:linux": "electron-builder --linux"
+		"dist:win": "node scripts/build-desktop.mjs win",
+		"dist:mac": "node scripts/build-desktop.mjs mac",
+		"dist:linux": "node scripts/build-desktop.mjs linux",
+		"dist:win:dir": "node scripts/build-desktop.mjs win --dir"
 	},
 	"build": {
 		"appId": "com.dshstudio.desktop",
 		"productName": "DSH Studio",
 		"directories": {
 			"output": "release"
+		},
+		"electronDownload": {
+			"mirror": "https://npmmirror.com/mirrors/electron/"
 		},
 		"files": [
 			"server/**/*",
@@ -29,7 +42,10 @@
 			"package.json"
 		],
 		"asarUnpack": [
-			"node_modules/@earendil-works/**"
+			"node_modules/@earendil-works/**",
+			"node_modules/**/*.wasm",
+			"server/**",
+			"web/**"
 		],
 		"win": {
 			"target": [
@@ -78,7 +94,7 @@
 		"@earendil-works/pi-coding-agent": "^1.7.0"
 	},
 	"devDependencies": {
-		"electron": "^33.0.0",
+		"electron": "^37.10.3",
 		"electron-builder": "^25.0.0"
 	},
 	"engines": {
@@ -86,5 +102,6 @@
 	},
 	"allowScripts": {
 		"electron@33.4.11": true
-	}
+	},
+	"comment@electron": "Electron 内置 Node 必须 ≥22.19（内核依赖 fs.globSync）。Electron 36 → Node 22.19，故最低 36，当前 37。"
 }

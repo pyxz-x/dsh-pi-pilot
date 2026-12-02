@@ -9,7 +9,34 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SERVER_ENTRY = path.join(__dirname, "..", "server", "index.mjs");
+
+/**
+ * 解析后端入口的真实磁盘路径。
+ *
+ * 打包后代码在 app.asar 里，但子进程读不了 asar（它不是 Electron 主进程）。
+ * 所以 build.asarUnpack 里把 server/ 与 web/ 解包出来，这里把路径映射到
+ * app.asar.unpacked —— 不改文件名、不改接口。
+ */
+function resolveServerEntry() {
+	const entry = path.join(__dirname, "..", "server", "index.mjs");
+	const marker = `app.asar${path.sep}`;
+	return entry.includes(marker) ? entry.replace(marker, `app.asar.unpacked${path.sep}`) : entry;
+}
+
+const SERVER_ENTRY = resolveServerEntry();
+
+/**
+ * 拉起后端子进程的命令。
+ *
+ * 坑：在 Electron 里 process.execPath 是 Electron 二进制本身，不是 Node。
+ * 直接用它跑 server/index.mjs，Electron 会把这个脚本当成应用入口去建窗口，
+ * 无图形环境直接崩（实测表现为子进程 SIGSEGV，整个应用不可用）。
+ * 修法：带 ELECTRON_RUN_AS_NODE=1，让同一个二进制以纯 Node 模式运行脚本。
+ */
+function spawnCommand() {
+	const inElectron = Boolean(process.versions.electron);
+	return { command: process.execPath, env: inElectron ? { ELECTRON_RUN_AS_NODE: "1" } : {} };
+}
 
 export class ServerSupervisor {
 	/**
@@ -37,8 +64,9 @@ export class ServerSupervisor {
 		if (this.running) return Promise.resolve({ port: this.port, url: this.url });
 
 		return new Promise((resolve, reject) => {
-			const child = spawn(process.execPath, [SERVER_ENTRY], {
-				env: { ...process.env, DSH_STUDIO_PORT: String(this.port), DSH_STUDIO_SUPERVISED: "1" },
+			const { command, env: extraEnv } = spawnCommand();
+			const child = spawn(command, [SERVER_ENTRY], {
+				env: { ...process.env, ...extraEnv, DSH_STUDIO_PORT: String(this.port), DSH_STUDIO_SUPERVISED: "1" },
 				stdio: ["ignore", "pipe", "pipe", "ipc"],
 			});
 			this.child = child;

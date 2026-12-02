@@ -101,13 +101,48 @@ npm start
 ### 桌面应用
 
 ```bash
-npm run desktop     # 以桌面窗口运行
-npm run dist:win    # Windows 安装包（nsis + 便携版）
-npm run dist:mac    # macOS dmg
-npm run dist:linux  # AppImage + deb
+npm run desktop       # 以桌面窗口运行（开发）
+npm run dist:win      # Windows 安装包（nsis + 便携版）
+npm run dist:win:dir  # 只产出免安装目录，快速验证
+npm run dist:mac      # macOS dmg
+npm run dist:linux    # AppImage + deb
 ```
 
 产物在 `release/`。
+
+![桌面应用](./docs/screenshots/00-desktop-app.jpg)
+
+#### 下载卡住 / 超时怎么办
+
+打包时 electron-builder 要额外下载两批二进制（Electron 本体约 115MB、NSIS/winCodeSign 等工具链），默认从 GitHub releases 拉。国内网络下这一步经常卡死。
+
+**本项目已内置镜像，直接跑就行**（`scripts/build-desktop.mjs` 设好环境变量再拉起 electron-builder）。想换源：
+
+```bash
+# 自定义镜像（Windows PowerShell）
+$env:ELECTRON_MIRROR="https://你的镜像/electron/"
+$env:ELECTRON_BUILDER_BINARIES_MIRROR="https://你的镜像/electron-builder-binaries/"
+npm run dist:win
+
+# 海外网络：走官方源
+$env:DSH_NO_MIRROR="1"; npm run dist:win
+```
+
+实测：走镜像 **106MB 用 4.9 秒**下完（走 GitHub 时全天卡住）。
+
+#### ⚠️ 不要降级 Electron
+
+**Electron 内置的 Node 版本决定了应用能不能跑起来**：
+
+| Electron | 内置 Node | 能用吗 |
+| --- | --- | --- |
+| 33 | 20.18.3 | ❌ 内核需要 `fs.globSync`（Node ≥22） |
+| 34 | 20.19.1 | ❌ |
+| **36** | **22.19.0** | ✅ 最低要求 |
+| **37**（当前） | **22.21.1** | ✅ |
+| 40 | 24.15.0 | ✅ |
+
+症状：应用能装上、能启动，但后端起不来，日志里是 `node:fs does not provide an export named 'globSync'`。
 
 ## 三分钟上手
 
@@ -230,8 +265,21 @@ dsh-pi-pilot/
 | 首次启动（模拟全新机器） | **11/11** — 自动建目录、继承 provider 并实测 HTTP 200 |
 | 会话持久化 + 接口健壮性 | **12/12** — 真重启后对话不丢、目录穿越被拦、配置隔离 |
 | 桌面壳进程监管 | **9/9** — 握手、优雅停止、端口释放、占用让位 |
+| **打包后的应用真实运行** | **通过** — 打包 → 启动 → 后端 2s 就绪 → 界面渲染尺寸与配色均与开发版一致 |
 | 界面实测（真实浏览器） | 无控制台错误，历史渲染 950ms，数据层与 DOM 完全一致 |
 | 多角色协作端到端 | 闭环完成，产出 30 项测试全过 |
+
+打包后的应用是怎么验证的（无头 Linux 上）：
+
+```
+$ node scripts/build-desktop.mjs linux --dir
+  • packaging  electron=37.10.3  appOutDir=release/linux-unpacked
+✅ 打包完成
+
+$ xvfb-run ./release/linux-unpacked/dsh-studio --no-sandbox
+✓ 第 2s → 桌面应用完整启动：主进程 → 拉起后端 → 接口可用
+✓ 窗口实际渲染 1280x840，主色分布与浏览器版逐项吻合（背景 #fbfbfa 53%、面板白 31%）
+```
 
 ```bash
 node scripts/smoke.mjs                # 内核能否被内嵌驱动
@@ -239,20 +287,29 @@ node scripts/verify-dispatch-tool.mjs # 各角色工具装配是否正确
 node scripts/verify-extensions.mjs    # 已装插件是否真被内核加载
 node scripts/test-first-run.mjs       # 首次启动体验（需先移走 ~/.dsh-studio）
 node scripts/test-persistence.mjs     # 持久化 + 健壮性
-node scripts/test-supervisor.mjs      # 桌面壳进程监管
+node scripts/test-supervisor.mjs      # 桌面壳进程监管　9 项
 node scripts/e2e-dispatch.mjs         # 多角色协作端到端（真实跑，耗时长）
+node scripts/build-desktop.mjs linux --dir   # 打包（自动走镜像），产物在 release/
 ```
 
-## 三个踩过的坑（供后来者）
+## 五个踩过的坑（供后来者）
 
 **1. provider 鉴权失败会被静默吞掉。**
 `PI_MODEL` 环境变量劫持了模型选择，会话连到官方端点吃 401 → 内核返回**空的 assistant 消息**，不报错不抛异常。修法：环境变量先于 SDK 加载（top-level await 动态导入）+ 模型显式传入 + 空回复自动探测端点并暴露真实错误。
 
 **2. `npm pack --json` 返回的是对象不是数组。**
-形状是以包名为 key 的 `{ "pkg": { files } }`。按数组解析会得到空文件列表，导致**所有插件都被误判为"无技能"**。修法：双形状解析。
+形状是以包名为 key 的 `{ "pkg": { files } }`。按数组解析会得到空文件列表，导致**所有插件都被误判为“无技能”**。修法：双形状解析。
 
 **3. 动态注册的工具会被 `tools` 白名单静默禁掉。**
 `pi.registerTool` 注册的 `dispatch` 不在白名单里 → 工具已注册但模型看不到。表现是产品经理如实回报「我没有派单通道」——**它没撒谎，是装配错了**。修法：数据层与内核层双保险。
+
+**4. 在 Electron 里 `process.execPath` 不是 Node。**
+后端子进程用 `process.execPath` 拉起，会把后端脚本当成 Electron 应用入口去建窗口——无图形环境直接 SIGSEGV，**打包后的应用完全用不了**。这个 bug 只在真正运行打包产物时才暴露，开发时一切正常。修法：带 `ELECTRON_RUN_AS_NODE=1` 让同一个二进制以纯 Node 模式运行。
+
+**5. Electron 3x 内置的 Node 太旧。**
+Electron 33 内置 Node 20.18，而内核需要 `fs.globSync`（Node ≥22）→ 打包后的后端起不来，报 `node:fs does not provide an export named 'globSync'`。修法：Electron 升到 ≥36。**这个版本号是硬约束，不能降。**
+
+> 第 4、5 两条都是“开发时全绿、打包后才爆”的典型问题。所以每改一次打包配置，一定要把产物真跑一遍，不能只看打包成功。
 
 ## 数据与安全
 
@@ -275,6 +332,7 @@ node scripts/e2e-dispatch.mjs         # 多角色协作端到端（真实跑，�
 3. **模型偶发返回空**。已内置诊断，重试通常即可。
 4. **同一角色串行执行**。避免两个任务同时改同一批文件；不同角色仍可并行。
 5. **角色共享工作区目录**。尚未做 per-role git worktree 隔离。
+6. **Windows 安装包未在真机验证**。打包链路（镜像、Electron 版本约束、asar 解包）均已验证，产物在 Linux 上实跑通过；Windows 的 nsis 安装器需你在本机确认。
 
 ## 路线图
 
